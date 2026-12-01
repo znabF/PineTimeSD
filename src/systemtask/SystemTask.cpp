@@ -523,3 +523,10 @@ void SystemTask::PushMessage(System::Messages msg) {
     xQueueSend(systemTasksMsgQueue, &msg, portMAX_DELAY);
   }
 }
+
+// Zainab add: 
+uint16_t rawSample;
+while (ppgController.PopRawPpgSample(rawSample)) {
+    // Pack the raw sample into your BLE notification buffer and send it
+    bleService.SendRawPpgNotification(rawSample);
+}

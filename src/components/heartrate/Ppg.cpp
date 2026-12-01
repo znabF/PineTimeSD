@@ -1,3 +1,9 @@
+// Raw PPG BLE streaming buffer for offline algorithm validation.
+// References:
+// InfiniTime Discussion #2113: https://github.com/InfiniTimeOrg/InfiniTime/discussions/2113
+// marcinkosztolowicz's heart-rate-debug-tools fork (HRS3300 BLE service): https://github.com/marcinkosztolowicz/InfiniTime/blob/heart-rate-debug-tools/FORK_DOC.md
+// InfiniTime Issue #397: https://github.com/JF002/InfiniTime/issues/397
+
 #include "components/heartrate/Ppg.h"
 #include <nrf_log.h>
 #include <vector>
@@ -146,6 +152,10 @@ int8_t Ppg::Preprocess(uint32_t hrs, uint32_t als) {
   if (dataIndex < dataLength) {
     dataHRS[dataIndex++] = hrs;
   }
+  
+  // Save raw sample for BLE streaming
+  PushRawPpgSample(static_cast<uint16_t>(hrs));
+
   alsValue = als;
   if (alsValue > alsThreshold) {
     return 1;
@@ -445,4 +455,23 @@ void Ppg::ApplyCombFilter(std::array<float, Ppg::dataLength>& data, float estima
     data[i] = current_val;
     }
   }
+}
+
+// PPG streaming capabilities
+void Ppg::PushRawPpgSample(uint16_t sample) {
+  rawPpgQueue[queueHead] = sample;
+  queueHead = (queueHead + 1) % rawQueueSize;
+  if (queueHead == queueTail) {
+    queueFull = true;
+  }
+}
+
+bool Ppg::PopRawPpgSample(uint16_t& sample) {
+  if (!queueFull && queueHead == queueTail) {
+    return false; // Queue is empty
+  }
+  sample = rawPpgQueue[queueTail];
+  queueTail = (queueTail + 1) % rawQueueSize;
+  queueFull = false;
+  return true;
 }
